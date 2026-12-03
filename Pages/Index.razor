@@ -82,14 +82,18 @@
             });
         });
 
-        hubConnection.On<string>("ReRenderGameView", (targetComponent) => 
+        hubConnection.On<string>("ReRenderGameView", async targetComponent =>
         {
-            _gameViewComponent.ReRender(targetComponent);
+            await InvokeAsync(() => _gameViewComponent?.ReRender(targetComponent));
         });
 
-        hubConnection.On<string>("KickPlayer", (playerId) => 
+        hubConnection.On<string>("KickPlayer", async playerId =>
         {
-            playerDataService.playerUiState = PlayerUiState.InLobby;
+            await InvokeAsync(() =>
+            {
+                playerDataService.playerUiState = PlayerUiState.InLobby;
+                StateHasChanged();
+            });
         });
 
         hubConnection.On<string>("PlayerLeft", (playerId) => 

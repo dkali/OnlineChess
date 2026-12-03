@@ -3,14 +3,26 @@
 @inject PlayerDataService playerDataService
 @inject SQLiteDataService sqliteDb
 
-<div class="grid-container">
-    <ul class="chat-log">
+<div class="chat-panel">
+    <header class="chat-header">
+        <div>
+            <p class="chat-eyebrow">GAME ROOM</p>
+            <h2>Chat</h2>
+        </div>
+        <span class="chat-live"><span></span>LIVE</span>
+    </header>
+    <ul class="chat-log" aria-live="polite" aria-relevant="additions">
         @foreach (var message in _gameSession.Messages)
         {
-            <li>@message</li>
+            <li class="chat-message">@message</li>
         }
     </ul>
-    <input @onkeypress="@(async e => await KeyPress(e))" @bind-value="@_textMessage" @bind-value:event="oninput"/>
+    <label class="visually-hidden" for="game-chat-input">Message</label>
+    <div class="chat-compose">
+        <input id="game-chat-input" class="chat-input" placeholder="Write a message and press Enter"
+               @onkeypress="@(async e => await KeyPress(e))" @bind-value="@_textMessage" @bind-value:event="oninput" />
+        <span class="chat-enter-hint" aria-hidden="true">↵</span>
+    </div>
 </div>
 
 @code 

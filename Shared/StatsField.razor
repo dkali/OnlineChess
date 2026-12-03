@@ -4,66 +4,117 @@
 @inject PlayerDataService playerDataService
 @inject SQLiteDataService sqliteDb
 
-<div>
-    <div>Host: @sqliteDb.GetPlayerName(GSession.OwnerId)</div>
+<div class="stats-panel">
+    <header class="stats-heading">
+        <p class="stats-eyebrow">GAME ROOM</p>
+        <h2>Match details</h2>
+    </header>
+
+    <div class="host-row">
+        <span>HOST</span>
+        <strong>@sqliteDb.GetPlayerName(GSession.OwnerId)</strong>
+    </div>
+
     @if (GSession.SessionState == SessionState.Preparation)
     {
         @if (playerDataService.AccountId == GSession.OwnerId)
         {
-            <div>Select oponent: <RadzenDropDown AllowClear="true" TValue="string" Style="width:300px" 
+            <div class="setup-section">
+                <h3>Set up the match</h3>
+                <label class="setup-field">
+                    <span>Choose opponent</span>
+                    <RadzenDropDown AllowClear="true" TValue="string" Style="width:100%"
                                     Data=@(GSession.Players.
                                         Where(playerId => playerId != GSession.OwnerId).
                                         Select(playerId => @sqliteDb.GetPlayerName(playerId)))
-                                    Change=@(args => OnPlayerChange(args, "DropDown")) /></div>
-            <div>Select White player: <RadzenDropDown AllowClear="true" TValue="string" Style="width:300px"
+                                    Change=@(args => OnPlayerChange(args, "DropDown")) />
+                </label>
+                <label class="setup-field">
+                    <span>Choose White</span>
+                    <RadzenDropDown AllowClear="true" TValue="string" Style="width:100%"
                                     Data=@(new List<string> {GSession.OwnerId, GSession.OponentId}.
                                         Select(playerId => @sqliteDb.GetPlayerName(playerId)))
-                                    Change=@(args => OnSideChange(args, "DropDown")) /></div>
-            <button @onclick="StartGame" disabled="@_startGameBtnDisabled">Start Game</button>
+                                    Change=@(args => OnSideChange(args, "DropDown")) />
+                </label>
+                <button class="start-button" @onclick="StartGame" disabled="@_startGameBtnDisabled">
+                    Start game <span aria-hidden="true">→</span>
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="waiting-message">
+                <span class="waiting-dot"></span>
+                Waiting for the host to set up the match.
+            </div>
         }
     }
     else
     {
-        @if (GSession.WhiteTurn)
-        {
-            <div><b>White player: @sqliteDb.GetPlayerName(@GSession.WhitePlayer)</b></div>
-        }
-        else
-        {
-            <div>White player: @sqliteDb.GetPlayerName(@GSession.WhitePlayer)</div>
-        }
+        <div class="turn-indicator @(GSession.WhiteTurn ? "turn-indicator--white" : "turn-indicator--black")">
+            <span class="turn-indicator__label">CURRENT TURN</span>
+            <strong>@(GSession.WhiteTurn ? "White to move" : "Black to move")</strong>
+        </div>
 
-        @if (GSession.EatenBlacks != string.Empty)
-        {
-            <div>@GSession.EatenBlacks</div>
-        }
-        
-        @if (!GSession.WhiteTurn)
-        {
-            <div><b>Black player: @sqliteDb.GetPlayerName(@GSession.BlackPlayer)</b></div>
-        }
-        else
-        {
-            <div>Black player: @sqliteDb.GetPlayerName(@GSession.BlackPlayer)</div>
-        }
+        <div class="match-players">
+            <div class="match-player @(GSession.WhiteTurn ? "match-player--active" : null)">
+                <span class="match-piece match-piece--white" aria-hidden="true">♙</span>
+                <span class="match-player__info">
+                    <span>WHITE</span>
+                    <strong>@sqliteDb.GetPlayerName(GSession.WhitePlayer)</strong>
+                </span>
+                @if (GSession.WhiteTurn)
+                {
+                    <span class="turn-tag">To move</span>
+                }
+            </div>
+            <div class="match-player @(GSession.WhiteTurn ? null : "match-player--active")">
+                <span class="match-piece match-piece--black" aria-hidden="true">♟</span>
+                <span class="match-player__info">
+                    <span>BLACK</span>
+                    <strong>@sqliteDb.GetPlayerName(GSession.BlackPlayer)</strong>
+                </span>
+                @if (!GSession.WhiteTurn)
+                {
+                    <span class="turn-tag">To move</span>
+                }
+            </div>
+        </div>
 
-        @if (GSession.EatenWhites != string.Empty)
-        {
-            <div>@GSession.EatenWhites</div>
-        }
+        <div class="captured-section">
+            <span>Captured pieces</span>
+            <div class="captured-row">
+                <span>White captured</span>
+                <span class="captured-pieces">@(string.IsNullOrEmpty(GSession.EatenBlacks) ? "—" : GSession.EatenBlacks)</span>
+            </div>
+            <div class="captured-row">
+                <span>Black captured</span>
+                <span class="captured-pieces">@(string.IsNullOrEmpty(GSession.EatenWhites) ? "—" : GSession.EatenWhites)</span>
+            </div>
+        </div>
 
         @if (GSession.Winner != string.Empty)
         {
-            <div class="winner"><b>Winner is @sqliteDb.GetPlayerName(@GSession.Winner)</b></div>
+            <div class="winner-banner" role="status">
+                Winner: <strong>@sqliteDb.GetPlayerName(GSession.Winner)</strong>
+            </div>
         }
     }
 
-    <div>players in room:</div>
-    @foreach (string playerId in GSession.Players)
-    {
-        <div> * @sqliteDb.GetPlayerName(playerId)</div>
-    }
-    <button @onclick="LeaveGame">Leave Game</button>
+    <div class="room-section">
+        <div class="room-heading">
+            <span>Players in room</span>
+            <span class="room-count">@GSession.Players.Count</span>
+        </div>
+        <ul class="room-players">
+            @foreach (string playerId in GSession.Players)
+            {
+                <li><span class="room-player-dot"></span>@sqliteDb.GetPlayerName(playerId)</li>
+            }
+        </ul>
+    </div>
+
+    <button class="leave-button" @onclick="LeaveGame">Leave game</button>
 </div>
 
 @code

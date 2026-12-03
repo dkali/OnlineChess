@@ -2,11 +2,45 @@
 @inject LobbyService lobbyService
 @inject PlayerDataService playerDataService
 
-<div class="grid-container">
-  <div class="chess-field"><ChessField @ref="_gameField"/></div>
-  <div class="stats"><StatsField @ref="_statsField"/></div>  
-  <div class="chat"><Chat @ref="_chat"/></div>
-</div>
+<main class="game-page">
+    <div class="game-shell">
+        <header class="game-header">
+            <div class="game-brand" aria-label="Online Chess">
+                <span class="brand-mark" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </span>
+                <span class="brand-name">Online<span>Chess</span></span>
+            </div>
+            <div class="game-live"><span></span>LIVE MATCH</div>
+        </header>
+
+        <div class="game-layout">
+            <section class="board-panel" aria-labelledby="board-heading">
+                <div class="board-panel__header">
+                    <div>
+                        <p class="game-eyebrow">YOUR GAME</p>
+                        <h1 id="board-heading">Chess board</h1>
+                    </div>
+                    <span class="board-hint">Choose a piece, then its destination</span>
+                </div>
+                <div class="chess-field">
+                    <ChessField @ref="_gameField" />
+                </div>
+            </section>
+
+            <aside class="game-sidebar">
+                <section class="game-card stats-card" aria-label="Game details">
+                    <StatsField @ref="_statsField" />
+                </section>
+                <section class="game-card chat-card" aria-label="Game chat">
+                    <Chat @ref="_chat" />
+                </section>
+            </aside>
+        </div>
+
+        <footer class="game-footer">Good luck, and enjoy the game.</footer>
+    </div>
+</main>
 
 @code
 {

@@ -2,8 +2,9 @@
 @inject LobbyService lobbyService
 @inject PlayerDataService playerDataService
 
-<div class=@(playerDataService.StyleData[RowIndex][CellIndex] == "default" ? GSession.Field.GameField[RowIndex][CellIndex].DefaultCellStyle : playerDataService.StyleData[RowIndex][CellIndex])
-    @onclick="CellClick">@GSession.Field.GameField[RowIndex][CellIndex].Value</div>
+<div role="gridcell" class="@GetCellClass()" @onclick="CellClick">
+    @GSession.Field.GameField[RowIndex][CellIndex].Value
+</div>
 
 @code 
 {
@@ -16,6 +17,16 @@
 
     protected override void OnInitialized()
     {
+    }
+
+    private string GetCellClass()
+    {
+        var cell = GSession.Field.GameField[RowIndex][CellIndex];
+        var cellStyle = playerDataService.StyleData[RowIndex][CellIndex] == "default"
+            ? cell.DefaultCellStyle
+            : playerDataService.StyleData[RowIndex][CellIndex];
+        var pieceStyle = cell.IsWhite() ? "piece-white" : cell.IsBlack() ? "piece-black" : string.Empty;
+        return $"board-cell {cellStyle} {pieceStyle}";
     }
     
     private async Task CellClick()

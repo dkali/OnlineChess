@@ -3,7 +3,7 @@
 @inject PlayerDataService playerDataService
 
 <div class="chess-field">
-    <div class="grid-container">
+    <div class="grid-container" role="grid" aria-label="Chess board">
         @if (!FlipBoard)
         {
             @for (int rowIndex = 0; rowIndex < 10; rowIndex++)

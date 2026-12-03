@@ -1,14 +1,188 @@
-.chess-field { grid-area: ChessField; }
-.stats { grid-area: Stats; }
-.chat { grid-area: Chat; }
+.game-page {
+    min-height: 100vh;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    color: #f3f5ef;
+    background:
+        radial-gradient(ellipse at 10% 5%, rgba(87, 123, 87, 0.18), transparent 38%),
+        radial-gradient(ellipse at 92% 92%, rgba(174, 143, 88, 0.1), transparent 34%),
+        #101914;
+}
 
-.grid-container {
-  display: grid;
-  grid-template-areas:
-    'ChessField ChessField Stats'
-    'ChessField ChessField Chat'
-    'ChessField ChessField Chat'
-    'ChessField ChessField Chat';
-  grid-gap: 10px;
-  padding: 10px;
+.game-shell {
+    width: min(100%, 1440px);
+    margin: 0 auto;
+}
+
+.game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.game-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.brand-mark {
+    display: grid;
+    grid-template-columns: repeat(2, 0.55rem);
+    grid-template-rows: repeat(2, 0.55rem);
+    gap: 0.12rem;
+    transform: rotate(-8deg);
+}
+
+.brand-mark span {
+    border-radius: 0.1rem;
+    background: #d7bd81;
+}
+
+.brand-mark span:nth-child(2),
+.brand-mark span:nth-child(3) {
+    background: #708b6b;
+}
+
+.brand-name {
+    color: #f4f3ea;
+    font-size: 1.08rem;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+}
+
+.brand-name span {
+    color: #bdc9a9;
+}
+
+.game-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid rgba(111, 184, 125, 0.2);
+    border-radius: 999px;
+    color: #a9d8ae;
+    background: rgba(79, 143, 88, 0.1);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.game-live span {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: #83c98e;
+    box-shadow: 0 0 0.7rem rgba(131, 201, 142, 0.45);
+}
+
+.game-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.board-panel,
+.game-card {
+    border: 1px solid rgba(226, 231, 211, 0.14);
+    border-radius: 1.2rem;
+    background: rgba(25, 36, 29, 0.94);
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.2);
+}
+
+.board-panel {
+    min-width: 0;
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.board-panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 auto 1.15rem;
+    max-width: 760px;
+}
+
+.game-eyebrow {
+    margin: 0 0 0.35rem;
+    color: #c9b57d;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+}
+
+.board-panel__header h1 {
+    margin: 0;
+    color: #f5f4ec;
+    font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+}
+
+.board-hint {
+    color: #8d9b8b;
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.chess-field {
+    width: 100%;
+}
+
+.game-sidebar {
+    display: grid;
+    min-width: 0;
+    gap: 1.25rem;
+}
+
+.game-card {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.game-footer {
+    margin-top: 1.1rem;
+    color: #839080;
+    font-size: 0.76rem;
+    text-align: center;
+}
+
+@media (max-width: 980px) {
+    .game-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .game-sidebar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+}
+
+@media (max-width: 680px) {
+    .game-page {
+        padding: 0.75rem;
+    }
+
+    .game-sidebar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+
+    .board-panel {
+        padding: 0.8rem;
+        border-radius: 0.9rem;
+    }
+
+    .board-panel__header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .board-hint {
+        text-align: left;
+    }
 }
