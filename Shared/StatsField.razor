@@ -124,7 +124,7 @@
         </ul>
     </div>
 
-    <button class="leave-button" @onclick="LeaveGame">Leave game</button>
+    <button class="leave-button" @onclick="LeaveGame" disabled="@_isLeavingGame">Leave game</button>
 </div>
 
 @code
@@ -133,6 +133,7 @@
     private string oponentName { get; set; }
     private string _whitePlayerId { get; set; }
     private bool _startGameBtnDisabled, _oponentSelected, _sideSelected;
+    private bool _isLeavingGame;
 
     protected override void OnInitialized()
     {
@@ -149,8 +150,21 @@
 
     private async Task LeaveGame()
     {
-        playerDataService.playerUiState = PlayerUiState.InLobby;
-        await lobbyService.LeaveGame(GSession.SessionId, playerDataService.AccountId);
+        if (_isLeavingGame)
+        {
+            return;
+        }
+
+        _isLeavingGame = true;
+        try
+        {
+            await lobbyService.LeaveGame(GSession.SessionId, playerDataService.AccountId);
+            playerDataService.playerUiState = PlayerUiState.InLobby;
+        }
+        finally
+        {
+            _isLeavingGame = false;
+        }
     }
 
     private async Task StartGame()

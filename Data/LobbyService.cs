@@ -19,6 +19,7 @@ namespace OnlineChess.Data
         private readonly IHubContext<LobbyHub> _hubContext;
         private SQLiteDataService _sqliteDb;
         private readonly object _playerLock = new();
+        private readonly SemaphoreSlim _leaveGameLock = new(1, 1);
         private Dictionary<string, PlayerData> _playerMap = new Dictionary<string, PlayerData>();
         // _playerMap <accountId, PlayerData>
         private List<string> _playersInLobby = new List<string>(); // updated each time player has joined or left
@@ -155,43 +156,66 @@ namespace OnlineChess.Data
 
         public async Task LeaveGame(string sessionId, string accountId)
         {
-            GameSession gameSession = _gameSessions[sessionId];
-            if (gameSession.Winner != string.Empty)
+            await _leaveGameLock.WaitAsync();
+            try
             {
-                // game is over, safe to leave
-                await PlayerLeftGame(gameSession, accountId);
-            }
-            else if (gameSession.OwnerId == accountId)
-            {
-                // owner left, terminate game session
-                await NotifyPlayerLeft(accountId, gameSession.SessionId);
-                await TerminateGameSession(gameSession);
-            }
-            else if (gameSession.OponentId == accountId)
-            {
-                // second player left the game
-                switch (gameSession.SessionState)
+                if (!_gameSessions.TryGetValue(sessionId, out var gameSession))
                 {
-                    case SessionState.Preparation:
-                        // notify only Host
-                        gameSession.OponentId = string.Empty;
-                        await PlayerLeftGame(gameSession, accountId);
-                        await NotifyHostPlayerLeft(accountId, gameSession.OwnerId);
-                        break;
+                    lock (_playerLock)
+                    {
+                        if (_playerMap.TryGetValue(accountId, out var player) &&
+                            player.GameSessionId == sessionId)
+                        {
+                            player.GameSessionId = string.Empty;
+                        }
+                    }
 
-                    case SessionState.InGame:
-                        // terminate game session ant notify others
-                        await NotifyPlayerLeft(accountId, gameSession.SessionId);
-                        await TerminateGameSession(gameSession);
-                        break;
+                    await RefreshPLayerList();
+                    return;
                 }
+
+                if (gameSession.Winner != string.Empty)
+                {
+                    // game is over, safe to leave
+                    await PlayerLeftGame(gameSession, accountId);
+                }
+                else if (gameSession.OwnerId == accountId)
+                {
+                    // owner left, terminate game session
+                    await NotifyPlayerLeft(accountId, gameSession.SessionId);
+                    await TerminateGameSession(gameSession);
+                }
+                else if (gameSession.OponentId == accountId)
+                {
+                    // second player left the game
+                    switch (gameSession.SessionState)
+                    {
+                        case SessionState.Preparation:
+                            // notify only Host
+                            gameSession.OponentId = string.Empty;
+                            await PlayerLeftGame(gameSession, accountId);
+                            await NotifyHostPlayerLeft(accountId, gameSession.OwnerId);
+                            break;
+
+                        case SessionState.InGame:
+                            // terminate game session ant notify others
+                            await NotifyPlayerLeft(accountId, gameSession.SessionId);
+                            await TerminateGameSession(gameSession);
+                            break;
+                    }
+                }
+                else
+                {
+                    // observer left, never mind
+                    await PlayerLeftGame(gameSession, accountId);
+                }
+
+                await RefreshPLayerList();
             }
-            else
+            finally
             {
-                // observer left, never mind
-                await PlayerLeftGame(gameSession, accountId);
+                _leaveGameLock.Release();
             }
-            await RefreshPLayerList();
         }
 
         public async Task PlayerLeftGame(GameSession gameSession, string accountId)
