@@ -64,6 +64,8 @@
 </main>
 
 @code {
+    private const string LocalRedirectUri = "http://myOnlineChess.com:5013/login";
+    private const string NgrokHost = "cuddly-carnivore-entrench.ngrok-free.dev";
     private string _authorizationCode, _error;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -108,7 +110,7 @@
             { "client_secret", RequiredConfiguration("ONLINE_CHESS_CLIENT_SECRET") },
             { "code", _authorizationCode},
             { "grant_type", "authorization_code" },
-            { "redirect_uri", "http://myOnlineChess.com:5013/login" }
+            { "redirect_uri", GetRedirectUri() }
         });
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
 
@@ -178,13 +180,22 @@
         StringBuilder sb = new StringBuilder("https://accounts.google.com/o/oauth2/v2/auth?");
         sb.Append("client_id=");
         sb.Append(Uri.EscapeDataString(RequiredConfiguration("ONLINE_CHESS_CLIENT_ID")));
-        sb.Append("&redirect_uri=http://myOnlineChess.com:5013/login");
+        sb.Append("&redirect_uri=");
+        sb.Append(Uri.EscapeDataString(GetRedirectUri()));
         sb.Append("&response_type=code");
         sb.Append("&scope=profile email openid");
         sb.Append("&access_type=offline");
 
         logger.LogInformation("[OC] Redirect to Google OAuth");
         NavigationManager.NavigateTo(sb.ToString());
+    }
+
+    private string GetRedirectUri()
+    {
+        var currentUri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        return currentUri.Host.Equals(NgrokHost, StringComparison.OrdinalIgnoreCase)
+            ? NavigationManager.ToAbsoluteUri("/login").ToString()
+            : LocalRedirectUri;
     }
 
     private string RequiredConfiguration(string key)
