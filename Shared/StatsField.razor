@@ -19,7 +19,7 @@
                                     Data=@(new List<string> {GSession.OwnerId, GSession.OponentId}.
                                         Select(playerId => @sqliteDb.GetPlayerName(playerId)))
                                     Change=@(args => OnSideChange(args, "DropDown")) /></div>
-            <Button @onclick="StartGame" disabled="@_startGameBtnDisabled">Start Game</Button>
+            <button @onclick="StartGame" disabled="@_startGameBtnDisabled">Start Game</button>
         }
     }
     else
@@ -63,7 +63,7 @@
     {
         <div> * @sqliteDb.GetPlayerName(playerId)</div>
     }
-    <Button @onclick="LeaveGame">Leave Game</Button>
+    <button @onclick="LeaveGame">Leave Game</button>
 </div>
 
 @code

@@ -17,9 +17,9 @@
     },
     "OnlineChess": {
       "commandName": "Project",
-      "dotnetRunMessages": "true",
+      "dotnetRunMessages": true,
       "launchBrowser": true,
-      "applicationUrl": "http://192.168.0.35:5000",
+      "applicationUrl": "http://192.168.1.67:5013",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }

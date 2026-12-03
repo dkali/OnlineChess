@@ -15,18 +15,53 @@
 @inject SQLiteDataService sqliteDb
 @inject ProtectedLocalStorage BrowserStorage
 @inject ILogger<Login> logger
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 
-<h3>Welcome to Online Chess</h3>
-<div>
-    Please <button @onclick="RedirectToGoogleAuth">Login with Google</button>
-    @if (!string.IsNullOrEmpty(_error))
-    {
-        <div> 
-            Something went wrong:
-            @_error
-        </div>
-    }
-</div>
+<main class="login-page">
+    <div class="login-layout">
+        <header class="login-brand" aria-label="Online Chess">
+            <span class="brand-mark" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+            </span>
+            <span class="brand-name">Online<span>Chess</span></span>
+        </header>
+
+        <section class="login-panel" aria-labelledby="login-heading">
+            <div class="login-content">
+                <p class="login-eyebrow">WELCOME TO THE BOARD</p>
+                <h1 id="login-heading">Ready for your next move?</h1>
+                <p class="login-description">
+                    Sign in to meet your next opponent, join the lobby, and get playing.
+                </p>
+
+                <button class="google-login" @onclick="RedirectToGoogleAuth">
+                    <span class="google-mark" aria-hidden="true">G</span>
+                    <span>Continue with Google</span>
+                    <span class="button-arrow" aria-hidden="true">→</span>
+                </button>
+
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="login-error" role="alert">
+                        <strong>Sign-in couldn’t be completed.</strong>
+                        <span>@_error</span>
+                    </div>
+                }
+
+                <p class="login-note">Your account is used only to identify you in the game.</p>
+            </div>
+
+            <div class="board-art" aria-hidden="true">
+                <div class="board-art__squares"></div>
+                <span class="board-piece board-piece--knight">♘</span>
+                <span class="board-piece board-piece--pawn">♟</span>
+                <span class="board-caption">THINK AHEAD. PLAY TOGETHER.</span>
+            </div>
+        </section>
+
+        <footer class="login-footer">A good game begins with a single move.</footer>
+    </div>
+</main>
 
 @code {
     private string _authorizationCode, _error;
@@ -62,11 +97,11 @@
 
         request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            { "client_id", "527012841613-ao9pc9vkfutider6bq26jt0vnr1tj7n2.apps.googleusercontent.com" },
-            { "client_secret", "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" },
+            { "client_id", RequiredConfiguration("ONLINE_CHESS_CLIENT_ID") },
+            { "client_secret", RequiredConfiguration("ONLINE_CHESS_CLIENT_SECRET") },
             { "code", _authorizationCode},
             { "grant_type", "authorization_code" },
-            { "redirect_uri", "http://myOnlineChess.com:5000/login" }
+            { "redirect_uri", "http://myOnlineChess.com:5013/login" }
         });
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
 
@@ -135,13 +170,25 @@
     private void RedirectToGoogleAuth()
     {
         StringBuilder sb = new StringBuilder("https://accounts.google.com/o/oauth2/v2/auth?");
-        sb.Append("client_id=527012841613-ao9pc9vkfutider6bq26jt0vnr1tj7n2.apps.googleusercontent.com");
-        sb.Append("&redirect_uri=http://myOnlineChess.com:5000/login");
+        sb.Append("client_id=");
+        sb.Append(Uri.EscapeDataString(RequiredConfiguration("ONLINE_CHESS_CLIENT_ID")));
+        sb.Append("&redirect_uri=http://myOnlineChess.com:5013/login");
         sb.Append("&response_type=code");
         sb.Append("&scope=profile email openid");
         sb.Append("&access_type=offline");
 
         logger.LogInformation("[OC] Redirect to Google OAuth");
         NavigationManager.NavigateTo(sb.ToString());
+    }
+
+    private string RequiredConfiguration(string key)
+    {
+        var value = Configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new InvalidOperationException($"Required environment variable '{key}' is not set.");
+        }
+
+        return value;
     }
 }

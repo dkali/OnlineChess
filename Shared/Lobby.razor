@@ -7,70 +7,136 @@
 @inject SQLiteDataService sqliteDb
 @inject NotifierService Notifier
 
-<h1>Hello, @PlayerName!</h1>
-@if (!string.IsNullOrEmpty(PlayerName))
-{
-    <div>
-        <button @onclick="Logout">Logout</button>
+<main class="lobby-page">
+    <div class="lobby-shell">
+        <header class="lobby-header">
+            <div class="lobby-brand" aria-label="Online Chess">
+                <span class="brand-mark" aria-hidden="true">
+                    <span></span><span></span><span></span><span></span>
+                </span>
+                <span class="brand-name">Online<span>Chess</span></span>
+            </div>
+
+            <div class="account-panel">
+                <span class="account-avatar" aria-hidden="true">♟</span>
+                <div class="account-copy">
+                    <span class="account-label">Signed in as</span>
+                    <strong>@PlayerName</strong>
+                </div>
+                @if (!string.IsNullOrEmpty(PlayerName))
+                {
+                    <button class="logout-button" @onclick="Logout">Sign out</button>
+                }
+            </div>
+        </header>
+
+        <section class="lobby-card" aria-labelledby="lobby-heading">
+            <div class="lobby-heading">
+                <div>
+                    <p class="lobby-eyebrow">LIVE LOBBY</p>
+                    <h1 id="lobby-heading">Find your next opponent</h1>
+                    <p class="lobby-description">Create a game or join another player when they’re ready.</p>
+                </div>
+                <div class="player-count" aria-live="polite">
+                    <span class="player-count__number">@PlayerList.Count</span>
+                    <span class="player-count__label">@(PlayerList.Count == 1 ? "player online" : "players online")</span>
+                </div>
+            </div>
+
+            @if (PlayerList.Count == 0)
+            {
+                <div class="empty-state">
+                    <span class="empty-state__piece" aria-hidden="true">♞</span>
+                    <div>
+                        <h2>No players are online yet</h2>
+                        <p>Keep the lobby open. Players will appear here as soon as they join.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="players-table-wrap">
+                    <table class="players-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Player</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var accountId in PlayerList)
+                            {
+                                var isCurrentPlayer = accountId == playerDataService.AccountId;
+                                var inGame = lobbyService.PlayerInGameSession(accountId);
+                                <tr class="@(isCurrentPlayer ? "current-player" : null)">
+                                    <td>
+                                        <div class="player-identity">
+                                            <span class="player-piece" aria-hidden="true">♟</span>
+                                            <span>@sqliteDb.GetPlayerName(accountId)</span>
+                                            @if (isCurrentPlayer)
+                                            {
+                                                <span class="you-badge">YOU</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (inGame)
+                                        {
+                                            @switch (lobbyService.GetSessionState(accountId))
+                                            {
+                                                case SessionState.Preparation:
+                                                    <span class="status-badge status-badge--ready">Ready to start</span>
+                                                    break;
+                                                case SessionState.InGame:
+                                                    <span class="status-badge status-badge--playing">In game</span>
+                                                    break;
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="status-badge status-badge--online">
+                                                <span class="online-dot"></span>Online
+                                            </span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (isCurrentPlayer)
+                                        {
+                                            <button class="action-button" @onclick="CreateGame">
+                                                Create game <span aria-hidden="true">+</span>
+                                            </button>
+                                        }
+                                        else if (inGame)
+                                        {
+                                            <button class="action-button action-button--join" @onclick="() => JoinGame(accountId)">
+                                                Join game <span aria-hidden="true">→</span>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="action-placeholder">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <footer class="lobby-footer">
+            <span class="footer-dot"></span>
+            Games are live — invite a friend to join you.
+        </footer>
     </div>
-}
-
-Active Players:
-
-<table class="table">
-    <thead>
-        <tr>
-            <th>Player name</th>
-            <th>State</th>
-            <th>Action</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var accountId in PlayerList)
-        {
-            <tr>
-                <td>@sqliteDb.GetPlayerName(accountId)</td>
-                <td>
-                    @if (lobbyService.PlayerInGameSession(accountId))
-                    {
-                        @switch (lobbyService.GetSessionState(accountId))
-                        {
-                            case SessionState.Preparation:
-                                <div>Ready to start</div>
-                                break;
-
-                            case SessionState.InGame:
-                                <div>In Game</div>
-                                break;
-                        }
-                    }
-                    else
-                    {
-                        <div>Online</div>
-                    }
-                </td>
-                <td>
-                    @if (accountId == playerDataService.AccountId)
-                    {
-                        <Button @onclick="CreateGame">Create Game</Button>
-                    }
-                    else
-                    {
-                        @if (lobbyService.PlayerInGameSession(accountId))
-                        {
-                            <Button @onclick="() => JoinGame(accountId)">Join Game</Button>
-                        }
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+</main>
 
 @code
 {
     [Parameter]
-    public List<string> PlayerList { get; set; }
+    public List<string> PlayerList { get; set; } = new();
     [Parameter]
     public string PlayerName { get; set; }
     private async Task Logout()

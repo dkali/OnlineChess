@@ -15,6 +15,6 @@
 
 
 ## Development settings
-For development phase I have mapped
+For development phase I have mapped local IP address as
 192.168.0.177   myOnlineChess.com
 in private/etc/hosts, since google API do not redirect to private IP

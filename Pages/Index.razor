@@ -73,10 +73,13 @@
             .WithUrl(NavigationManager.ToAbsoluteUri("/lobbyhub"))
             .Build();
 
-        hubConnection.On<List<string>>("RefreshPlayerList", (players) =>
+        hubConnection.On<List<string>>("RefreshPlayerList", async players =>
         {
-            _playerList = players;
-            StateHasChanged();
+            await InvokeAsync(() =>
+            {
+                _playerList = players;
+                StateHasChanged();
+            });
         });
 
         hubConnection.On<string>("ReRenderGameView", (targetComponent) => 
@@ -105,6 +108,8 @@
 
         playerDataService.playerUiState = lobbyService.PlayerInGameSession(playerDataService.AccountId) ?
             PlayerUiState.InGame : PlayerUiState.InLobby;
+
+        await InvokeAsync(StateHasChanged);
     }
 
     public bool IsConnected =>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.SignalR;
 using OnlineChess.Server.Hubs;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,8 +16,9 @@ namespace OnlineChess.Data
 
     public class LobbyService
     {
-        private LobbyHub _lobbyHub;
+        private readonly IHubContext<LobbyHub> _hubContext;
         private SQLiteDataService _sqliteDb;
+        private readonly object _playerLock = new();
         private Dictionary<string, PlayerData> _playerMap = new Dictionary<string, PlayerData>();
         // _playerMap <accountId, PlayerData>
         private List<string> _playersInLobby = new List<string>(); // updated each time player has joined or left
@@ -25,53 +27,67 @@ namespace OnlineChess.Data
         private Dictionary<string, GameSession> _gameSessions = new Dictionary<string, GameSession>();
         // _gameSessions <sessionId, GameSession> 
 
-        public LobbyService(LobbyHub lobbyHub, SQLiteDataService sqliteDb)
+        public LobbyService(IHubContext<LobbyHub> hubContext, SQLiteDataService sqliteDb)
         {
-            _lobbyHub = lobbyHub;
+            _hubContext = hubContext;
             _sqliteDb = sqliteDb;
         }
 
         public async Task AddPlayer(string accountId, string connectionId)
         {
-            // bad code. needed to set a reference
-            _lobbyHub.lobbyService = this;
-
-            if (_playerMap.ContainsKey(accountId))
+            List<string> players;
+            lock (_playerLock)
             {
-                // same player has joined from a second device, or refreshed the page
-                _playerMap[accountId].SignalRConnections.Add(connectionId);
-                _playerMap[accountId].Online = true;
-                if (!_playersInLobby.Contains(accountId))
+                if (_playerMap.ContainsKey(accountId))
                 {
+                    // same player has joined from a second device, or refreshed the page
+                    _playerMap[accountId].SignalRConnections.Add(connectionId);
+                    _playerMap[accountId].Online = true;
+                    if (!_playersInLobby.Contains(accountId))
+                    {
+                        _playersInLobby.Add(accountId);
+                    }
+                }
+                else
+                {
+                    // player joind the first time
+                    PlayerData pData = new PlayerData();
+                    pData.Online = true;
+                    pData.SignalRConnections.Add(connectionId);
+                    _playerMap.Add(accountId, pData);
                     _playersInLobby.Add(accountId);
                 }
-            }
-            else
-            {
-                // player joind the first time
-                PlayerData pData = new PlayerData();
-                pData.Online = true;
-                pData.SignalRConnections.Add(connectionId);
-                _playerMap.Add(accountId, pData);
-                _playersInLobby.Add(accountId);
+
+                _accountsLUT.Add(connectionId, accountId);
+                players = _playersInLobby.ToList();
             }
 
-            _accountsLUT.Add(connectionId, accountId);
-
-            // notify other players
-            await _lobbyHub.RefreshPlayerListWith(_playersInLobby);
+            await _hubContext.Clients.All.SendAsync("RefreshPlayerList", players);
         }
 
         public async Task RemovePlayer(string connectionId)
         {
-            string accountId = _accountsLUT[connectionId];
-            _accountsLUT.Remove(connectionId);
+            List<string> players = null;
+            lock (_playerLock)
+            {
+                if (!_accountsLUT.TryGetValue(connectionId, out var accountId))
+                {
+                    return;
+                }
 
-            _playerMap[accountId].SignalRConnections.Remove(connectionId);
-            if (_playerMap[accountId].SignalRConnections.Count() == 0){
-                _playerMap[accountId].Online = false;
-                _playersInLobby.Remove(accountId);
-                await _lobbyHub.RefreshPlayerListWith(_playersInLobby);
+                _accountsLUT.Remove(connectionId);
+                _playerMap[accountId].SignalRConnections.Remove(connectionId);
+                if (_playerMap[accountId].SignalRConnections.Count == 0)
+                {
+                    _playerMap[accountId].Online = false;
+                    _playersInLobby.Remove(accountId);
+                    players = _playersInLobby.ToList();
+                }
+            }
+
+            if (players is not null)
+            {
+                await _hubContext.Clients.All.SendAsync("RefreshPlayerList", players);
             }
         }
 
@@ -111,7 +127,7 @@ namespace OnlineChess.Data
             // associated with this user to a group
             foreach (string connectionId in _playerMap[accountId].SignalRConnections)
             {
-                await _lobbyHub.InsertIntoGroup(connectionId, gameSession.SessionId);
+                await _hubContext.Groups.AddToGroupAsync(connectionId, gameSession.SessionId);
             }
         }
 
@@ -127,13 +143,13 @@ namespace OnlineChess.Data
             
             gameSession.Players.Add(accountId);
             _playerMap[accountId].GameSessionId = gameSession.SessionId;
-            await _lobbyHub.ReRenderGameView(gameSession.SessionId, "StatsField");
+            await _hubContext.Clients.Group(gameSession.SessionId).SendAsync("ReRenderGameView", "StatsField");
 
             // player might have opened Chess game from several devices, need to add all of the connections
             // associated with this user to a group
             foreach (string connectionId in _playerMap[accountId].SignalRConnections)
             {
-                await _lobbyHub.InsertIntoGroup(connectionId, gameSession.SessionId);
+                await _hubContext.Groups.AddToGroupAsync(connectionId, gameSession.SessionId);
             }
         }
 
@@ -148,7 +164,7 @@ namespace OnlineChess.Data
             else if (gameSession.OwnerId == accountId)
             {
                 // owner left, terminate game session
-                await _lobbyHub.NotifyPlayerLeft(accountId, gameSession.SessionId);
+                await NotifyPlayerLeft(accountId, gameSession.SessionId);
                 await TerminateGameSession(gameSession);
             }
             else if (gameSession.OponentId == accountId)
@@ -160,12 +176,12 @@ namespace OnlineChess.Data
                         // notify only Host
                         gameSession.OponentId = string.Empty;
                         await PlayerLeftGame(gameSession, accountId);
-                        await _lobbyHub.NotifyHostPlayerLeft(accountId, gameSession.OwnerId);
+                        await NotifyHostPlayerLeft(accountId, gameSession.OwnerId);
                         break;
 
                     case SessionState.InGame:
                         // terminate game session ant notify others
-                        await _lobbyHub.NotifyPlayerLeft(accountId, gameSession.SessionId);
+                        await NotifyPlayerLeft(accountId, gameSession.SessionId);
                         await TerminateGameSession(gameSession);
                         break;
                 }
@@ -175,18 +191,18 @@ namespace OnlineChess.Data
                 // observer left, never mind
                 await PlayerLeftGame(gameSession, accountId);
             }
-            await _lobbyHub.RefreshPlayerList();
+            await RefreshPLayerList();
         }
 
         public async Task PlayerLeftGame(GameSession gameSession, string accountId)
         {
             gameSession.Players.Remove(accountId);
             _playerMap[accountId].GameSessionId = string.Empty;
-            await _lobbyHub.ReRenderGameView(gameSession.SessionId, "StatsField");
+            await _hubContext.Clients.Group(gameSession.SessionId).SendAsync("ReRenderGameView", "StatsField");
 
             foreach (string connectionId in _playerMap[accountId].SignalRConnections)
             {
-                await _lobbyHub.RemoveFromGroup(connectionId, gameSession.SessionId);
+                await _hubContext.Groups.RemoveFromGroupAsync(connectionId, gameSession.SessionId);
             }
 
             if (gameSession.Players.Count() == 0)
@@ -200,11 +216,11 @@ namespace OnlineChess.Data
             foreach (string playerId in gameSession.Players)
                 {
                     _playerMap[playerId].GameSessionId = string.Empty;
-                    await _lobbyHub.KickPlayer(playerId);
+                    await KickPlayer(playerId);
 
                     foreach (string connectionId in _playerMap[playerId].SignalRConnections)
                     {
-                        await _lobbyHub.RemoveFromGroup(connectionId, gameSession.SessionId);
+                        await _hubContext.Groups.RemoveFromGroupAsync(connectionId, gameSession.SessionId);
                     }
                 }
                 _gameSessions.Remove(gameSession.SessionId);
@@ -212,7 +228,7 @@ namespace OnlineChess.Data
 
         public async Task RefreshPLayerList()
         {
-            await _lobbyHub.RefreshPlayerListWith(_playersInLobby);
+            await _hubContext.Clients.All.SendAsync("RefreshPlayerList", _playersInLobby.ToList());
         }
 
         public FieldData GetSessionField(string sessionId)
@@ -223,17 +239,17 @@ namespace OnlineChess.Data
         public async Task StartGame(string sessionId)
         {
             _gameSessions[sessionId].SessionState = SessionState.InGame;
-            await _lobbyHub.ReRenderGameView(sessionId, "StatsField");
+            await _hubContext.Clients.Group(sessionId).SendAsync("ReRenderGameView", "StatsField");
 
             _gameSessions[sessionId].Field.InitFigures();
-            await _lobbyHub.ReRenderGameView(sessionId, "GameField");
+            await _hubContext.Clients.Group(sessionId).SendAsync("ReRenderGameView", "GameField");
 
-            await _lobbyHub.RefreshPlayerList();
+            await RefreshPLayerList();
         }
 
         public async Task ReRender(string groupName, string target)
         {
-            await _lobbyHub.ReRenderGameView(groupName, target);
+            await _hubContext.Clients.Group(groupName).SendAsync("ReRenderGameView", target);
         }
 
         public List<string> GetPlayerConnections(string accountId)
@@ -244,6 +260,28 @@ namespace OnlineChess.Data
                 connections.Add(connection);
             }
             return connections;
+        }
+
+        private async Task KickPlayer(string playerId)
+        {
+            foreach (string connectionId in GetPlayerConnections(playerId))
+            {
+                await _hubContext.Clients.Client(connectionId).SendAsync("KickPlayer", playerId);
+            }
+        }
+
+        private async Task NotifyPlayerLeft(string playerId, string groupName)
+        {
+            var excludedConnections = GetPlayerConnections(playerId);
+            await _hubContext.Clients.GroupExcept(groupName, excludedConnections).SendAsync("PlayerLeft", playerId);
+        }
+
+        private async Task NotifyHostPlayerLeft(string playerId, string ownerId)
+        {
+            foreach (string connectionId in GetPlayerConnections(ownerId))
+            {
+                await _hubContext.Clients.Client(connectionId).SendAsync("PlayerLeft", playerId);
+            }
         }
     }
 }
