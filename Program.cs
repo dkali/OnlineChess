@@ -13,6 +13,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
 builder.Services.AddSingleton<LobbyService>();
 builder.Services.AddSingleton<SQLiteDataService>();
+builder.Services.AddScoped<GoogleOAuthLogoutService>();
 builder.Services.AddScoped<PlayerDataService>();
 builder.Services.AddEntityFrameworkSqlite().AddDbContext<ChessDataContext>();
 builder.Services.AddScoped<NotifierService>();

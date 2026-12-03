@@ -74,7 +74,14 @@
         {
             _error = string.Empty;
             var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
-            if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("code", out var _GoogleCode))
+            var query = QueryHelpers.ParseQuery(uri.Query);
+            if (query.TryGetValue("logout", out var logoutStatus) &&
+                logoutStatus == "cleanup-warning")
+            {
+                _error = "You are signed out of OnlineChess, but Google access or stored sign-in data could not be fully cleared. Check your Google Account security settings.";
+            }
+
+            if (query.TryGetValue("code", out var _GoogleCode))
             {
                 // user have approved our consent and granted permissions
                 logger.LogInformation("[OC] 'Code' query parametr detected");
@@ -82,7 +89,7 @@
 
                 await RequestTokens();
             }
-            if (QueryHelpers.ParseQuery(uri.Query).TryGetValue("error", out var _Error))
+            if (query.TryGetValue("error", out var _Error))
             {
                 _error = _Error;
             }
@@ -114,7 +121,6 @@
         {
             var responseStream = await response.Content.ReadAsStreamAsync();
             tData = await JsonSerializer.DeserializeAsync<OAuthToken>(responseStream);
-            logger.LogInformation($"[OC] Got access token from Google: {tData.access_token}");
 
             await RequestForUserInfo(tData);
         }
@@ -151,7 +157,7 @@
                 // Identity confirmed, store user's data
                 sqliteDb.AddPlayer(accountId, userName, tData.access_token, tData.refresh_token);
                 playerDataService.AccountId = accountId;
-                // save cookie
+                // Save the account id in protected browser storage.
                 await BrowserStorage.SetAsync("accountId", accountId);
 
                 NavigationManager.NavigateTo("/");

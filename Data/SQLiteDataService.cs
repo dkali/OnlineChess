@@ -46,6 +46,37 @@ namespace OnlineChess.Data
             var user = db.Users.Find(accountId);
             return (user == null ? "" : user.UserName);
         }
+
+        public (string AccessToken, string RefreshToken) GetOAuthTokens(string accountId)
+        {
+            if (string.IsNullOrWhiteSpace(accountId))
+            {
+                return (null, null);
+            }
+
+            using var db = new ChessDataContext();
+            var user = db.Users.Find(accountId);
+            return user is null ? (null, null) : (user.AccessToken, user.RefreshToken);
+        }
+
+        public void ClearOAuthTokens(string accountId)
+        {
+            if (string.IsNullOrWhiteSpace(accountId))
+            {
+                return;
+            }
+
+            using var db = new ChessDataContext();
+            var user = db.Users.Find(accountId);
+            if (user is null)
+            {
+                return;
+            }
+
+            user.AccessToken = null;
+            user.RefreshToken = null;
+            db.SaveChanges();
+        }
         
     }
 }

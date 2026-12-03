@@ -1,11 +1,14 @@
 @using OnlineChess.Data
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@using Microsoft.JSInterop
 @inject NavigationManager NavigationManager
 @inject ProtectedLocalStorage BrowserStorage
 @inject PlayerDataService playerDataService
 @inject LobbyService lobbyService
+@inject GoogleOAuthLogoutService googleOAuthLogoutService
 @inject SQLiteDataService sqliteDb
 @inject NotifierService Notifier
+@inject ILogger<Lobby> Logger
 
 <main class="lobby-page">
     <div class="lobby-shell">
@@ -141,10 +144,34 @@
     public string PlayerName { get; set; }
     private async Task Logout()
     {
-        await BrowserStorage.DeleteAsync("accountId");
-        playerDataService.AccountId = "";
-        playerDataService.playerUiState = PlayerUiState.None;
-        NavigationManager.NavigateTo("/login");
+        var logoutResult = new GoogleLogoutResult(false, false);
+        var browserStorageCleared = false;
+        try
+        {
+            logoutResult = await googleOAuthLogoutService.RevokeAndClearAsync(playerDataService.AccountId);
+        }
+        finally
+        {
+            try
+            {
+                await BrowserStorage.DeleteAsync("accountId");
+                browserStorageCleared = true;
+            }
+            catch (JSException exception)
+            {
+                Logger.LogError(exception, "Could not clear the browser's saved account id.");
+            }
+            finally
+            {
+                playerDataService.AccountId = string.Empty;
+                playerDataService.playerUiState = PlayerUiState.None;
+
+                var cleanupComplete = logoutResult.GoogleGrantRevoked &&
+                    logoutResult.StoredTokensCleared &&
+                    browserStorageCleared;
+                NavigationManager.NavigateTo(cleanupComplete ? "/login" : "/login?logout=cleanup-warning");
+            }
+        }
     }
 
     private async Task CreateGame()
