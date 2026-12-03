@@ -52,29 +52,29 @@
     else
     {
         <div class="turn-indicator @(GSession.WhiteTurn ? "turn-indicator--white" : "turn-indicator--black")">
-            <span class="turn-indicator__label">CURRENT TURN</span>
-            <strong>@(GSession.WhiteTurn ? "White to move" : "Black to move")</strong>
+            <span class="turn-indicator__label">@(GSession.IsGameOver ? "GAME OVER" : "CURRENT TURN")</span>
+            <strong>@(GSession.IsGameOver ? "Match finished" : GSession.WhiteTurn ? "White to move" : "Black to move")</strong>
         </div>
 
         <div class="match-players">
-            <div class="match-player @(GSession.WhiteTurn ? "match-player--active" : null)">
+            <div class="match-player @(!GSession.IsGameOver && GSession.WhiteTurn ? "match-player--active" : null)">
                 <span class="match-piece match-piece--white" aria-hidden="true">♙</span>
                 <span class="match-player__info">
                     <span>WHITE</span>
                     <strong>@sqliteDb.GetPlayerName(GSession.WhitePlayer)</strong>
                 </span>
-                @if (GSession.WhiteTurn)
+                @if (!GSession.IsGameOver && GSession.WhiteTurn)
                 {
                     <span class="turn-tag">To move</span>
                 }
             </div>
-            <div class="match-player @(GSession.WhiteTurn ? null : "match-player--active")">
+            <div class="match-player @(!GSession.IsGameOver && !GSession.WhiteTurn ? "match-player--active" : null)">
                 <span class="match-piece match-piece--black" aria-hidden="true">♟</span>
                 <span class="match-player__info">
                     <span>BLACK</span>
                     <strong>@sqliteDb.GetPlayerName(GSession.BlackPlayer)</strong>
                 </span>
-                @if (!GSession.WhiteTurn)
+                @if (!GSession.IsGameOver && !GSession.WhiteTurn)
                 {
                     <span class="turn-tag">To move</span>
                 }
@@ -98,6 +98,16 @@
             <div class="winner-banner" role="status">
                 Winner: <strong>@sqliteDb.GetPlayerName(GSession.Winner)</strong>
             </div>
+        }
+        else if (!string.IsNullOrEmpty(GSession.DrawReason))
+        {
+            <div class="draw-banner" role="status">
+                Draw: <strong>@GSession.DrawReason</strong>
+            </div>
+        }
+        else if (GSession.IsInCheck(GSession.WhiteTurn))
+        {
+            <div class="check-banner" role="status">Check — protect your king.</div>
         }
     }
 

@@ -1,4 +1,5 @@
 .board-cell {
+    position: relative;
     display: grid;
     width: 100%;
     height: 100%;
@@ -50,4 +51,65 @@
     background: #d3b46e;
     box-shadow: inset 0 0 0 3px rgba(75, 58, 25, 0.4);
     cursor: pointer;
+}
+
+.legal-move::after,
+.legal-capture::after {
+    position: absolute;
+    width: 25%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    content: "";
+    pointer-events: none;
+}
+
+.legal-move::after {
+    background: rgba(31, 47, 33, 0.42);
+}
+
+.legal-capture::after {
+    width: 82%;
+    border: 0.18rem solid rgba(31, 47, 33, 0.48);
+}
+
+.promotion-dialog {
+    display: grid;
+    gap: 0.9rem;
+    padding: 0.35rem;
+}
+
+.promotion-dialog p {
+    margin: 0;
+}
+
+.promotion-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.promotion-choice {
+    display: flex;
+    min-height: 2.8rem;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.6rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid rgba(215, 189, 129, 0.24);
+    border-radius: 0.55rem;
+    color: #e8ebe2;
+    background: #1c2a20;
+    font: inherit;
+    cursor: pointer;
+}
+
+.promotion-choice:hover,
+.promotion-choice:focus-visible {
+    border-color: #d7bd81;
+    background: #293a2d;
+}
+
+.promotion-choice span {
+    font-family: "Segoe UI Symbol", "Apple Symbols", serif;
+    font-size: 1.35rem;
 }

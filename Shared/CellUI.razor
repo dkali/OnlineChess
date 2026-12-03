@@ -1,6 +1,7 @@
 @using OnlineChess.Data
 @inject LobbyService lobbyService
 @inject PlayerDataService playerDataService
+@inject DialogService DialogService
 
 <div role="gridcell" class="@GetCellClass()" @onclick="CellClick">
     @GSession.Field.GameField[RowIndex][CellIndex].Value
@@ -22,39 +23,95 @@
     private string GetCellClass()
     {
         var cell = GSession.Field.GameField[RowIndex][CellIndex];
-        var cellStyle = playerDataService.StyleData[RowIndex][CellIndex] == "default"
-            ? cell.DefaultCellStyle
-            : playerDataService.StyleData[RowIndex][CellIndex];
+        var highlight = playerDataService.StyleData[RowIndex][CellIndex];
+        var cellStyle = highlight == "selected-cell" ? "selected-cell" : cell.DefaultCellStyle;
+        var moveStyle = highlight is "legal-move" or "legal-capture" ? highlight : string.Empty;
         var pieceStyle = cell.IsWhite() ? "piece-white" : cell.IsBlack() ? "piece-black" : string.Empty;
-        return $"board-cell {cellStyle} {pieceStyle}";
+        return $"board-cell {cellStyle} {moveStyle} {pieceStyle}";
     }
     
     private async Task CellClick()
     {
-        // proceed only on my turn
         if (!GSession.IsItMyTurn(playerDataService.AccountId))
             return;
 
-        if (GSession.Field.GameField[RowIndex][CellIndex].IsWhite() &&
-            (GSession.WhitePlayer == playerDataService.AccountId) ||
-            GSession.Field.GameField[RowIndex][CellIndex].IsBlack() &&
-            (GSession.BlackPlayer == playerDataService.AccountId))
+        var cell = GSession.Field.GameField[RowIndex][CellIndex];
+        if ((cell.IsWhite() && GSession.WhitePlayer == playerDataService.AccountId) ||
+            (cell.IsBlack() && GSession.BlackPlayer == playerDataService.AccountId))
         {
-            // I have clicked on my Figure
             playerDataService.ResetStyleData();
             playerDataService.SelectFigure(RowIndex, CellIndex);
+            foreach (var move in GSession.GetLegalMoves(RowIndex, CellIndex))
+            {
+                var target = GSession.Field.GameField[move.ToRow][move.ToColumn];
+                playerDataService.StyleData[move.ToRow][move.ToColumn] =
+                    move.IsEnPassant || !string.IsNullOrEmpty(target.Value) ? "legal-capture" : "legal-move";
+            }
+
             await lobbyService.ReRender(GSession.SessionId, "GameField");
+            return;
         }
-        else if (playerDataService.FigureSelected
-            // TODO
-            // && playerDataService.MoveAllowed(RowIndex, CellIndex)
-            )
+
+        if (!playerDataService.FigureSelected)
+            return;
+
+        ChessMove? selectedMove = null;
+        foreach (var move in GSession.GetLegalMoves(
+            playerDataService.SelectedCell.RowIndex,
+            playerDataService.SelectedCell.CellIndex))
         {
-            GSession.MoveFigure(playerDataService.SelectedCell, RowIndex, CellIndex);
-            playerDataService.FigureSelected = false;
-            playerDataService.ResetStyleData();
-            await lobbyService.ReRender(GSession.SessionId, "GameField");
-            await lobbyService.ReRender(GSession.SessionId, "StatsField");
+            if (move.ToRow == RowIndex && move.ToColumn == CellIndex)
+            {
+                selectedMove = move;
+                break;
+            }
         }
+
+        if (selectedMove is not { } legalMove)
+            return;
+
+        Figures? promotionFigure = null;
+        if (legalMove.IsPromotion)
+        {
+            promotionFigure = await ChoosePromotion(GSession.WhiteTurn);
+            if (promotionFigure is null)
+                return;
+        }
+
+        if (!GSession.TryMove(playerDataService.AccountId, legalMove, promotionFigure))
+            return;
+
+        playerDataService.FigureSelected = false;
+        playerDataService.ResetStyleData();
+        await lobbyService.ReRender(GSession.SessionId, "GameField");
+        await lobbyService.ReRender(GSession.SessionId, "StatsField");
+    }
+
+    private async Task<Figures?> ChoosePromotion(bool white)
+    {
+        var result = await DialogService.OpenAsync("Choose a promotion", ds =>
+            @<div class="promotion-dialog">
+                <p>Choose the piece for your pawn.</p>
+                <div class="promotion-options">
+                    <button type="button" class="promotion-choice"
+                            @onclick="() => ds.Close(white ? Figures.WhiteChessQueen : Figures.BlackChessQueen)">
+                        <span>@(white ? "♕" : "♛")</span> Queen
+                    </button>
+                    <button type="button" class="promotion-choice"
+                            @onclick="() => ds.Close(white ? Figures.WhiteChessRook : Figures.BlackChessRook)">
+                        <span>@(white ? "♖" : "♜")</span> Rook
+                    </button>
+                    <button type="button" class="promotion-choice"
+                            @onclick="() => ds.Close(white ? Figures.WhiteChessBishop : Figures.BlackChessBishop)">
+                        <span>@(white ? "♗" : "♝")</span> Bishop
+                    </button>
+                    <button type="button" class="promotion-choice"
+                            @onclick="() => ds.Close(white ? Figures.WhiteChessKnight : Figures.BlackChessKnight)">
+                        <span>@(white ? "♘" : "♞")</span> Knight
+                    </button>
+                </div>
+            </div>);
+
+        return result is Figures figure ? figure : null;
     }
 }

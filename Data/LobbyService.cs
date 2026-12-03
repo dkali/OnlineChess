@@ -238,10 +238,9 @@ namespace OnlineChess.Data
 
         public async Task StartGame(string sessionId)
         {
-            _gameSessions[sessionId].SessionState = SessionState.InGame;
+            _gameSessions[sessionId].StartGame();
             await _hubContext.Clients.Group(sessionId).SendAsync("ReRenderGameView", "StatsField");
 
-            _gameSessions[sessionId].Field.InitFigures();
             await _hubContext.Clients.Group(sessionId).SendAsync("ReRenderGameView", "GameField");
 
             await RefreshPLayerList();
